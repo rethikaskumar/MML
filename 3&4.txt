@@ -1,0 +1,87 @@
+---------------------------------------Euler-----------------------------------------------
+
+def euler_method(f, x0, y0, h, n):
+    """
+    Euler Method for solving ODE y' = f(x,y)
+    f  : function f(x,y)
+    x0 : initial x
+    y0 : initial y (y(x0))
+    h  : step size
+    n  : number of steps
+    """
+    x = x0
+    y = y0
+
+    print(f"x0 = {x:.4f}, y0 = {y:.4f}")
+    for i in range(1, n + 1):
+        y = y + h * f(x, y)
+        x = x + h
+        print(f"x{i} = {x:.4f}, y{i} = {y:.4f}")
+
+    return y
+
+
+# Example usage
+# ODE: dy/dx = x + y
+f = lambda x, y: x + y
+
+x0 = 0
+y0 = 1
+h = 0.1   # step size
+n = 10    # number of steps
+
+print("Final Approximation:", euler_method(f, x0, y0, h, n))
+
+
+----------------------------------------------------- Runge Kutta ---------------------------------------
+
+def runge_kutta_4th_order(f, x0, y0, h, num_steps):
+    x_values = [x0]
+    y_values = [y0]
+    x = x0
+    y = y0
+
+    for _ in range(num_steps):
+        k1 = h * f(x, y)
+        k2 = h * f(x + 0.5 * h, y + 0.5 * k1)
+        k3 = h * f(x + 0.5 * h, y + 0.5 * k2)
+        k4 = h * f(x + h, y + k3)
+
+        y += (k1 + 2 * k2 + 2 * k3 + k4) / 6
+        x += h
+
+        x_values.append(x)
+        y_values.append(y)
+
+    return x_values, y_values
+
+print("runge_kutta_4th_order function defined successfully.")
+
+
+--------------------------------------------Trapezoidal Simpson-----------------------------------------------
+
+from math import sqrt, pi, exp
+
+def std_normal_pdf(x):
+    return (1 / sqrt(2 * pi)) * np.exp(-x**2 / 2)
+
+true_value = 0.977249868051821
+
+def integrate_trapezoid(f, a, b, n):
+    x = np.linspace(a, b, n)
+    y = f(x)
+    h = (b - a) / (n - 1)
+    return h * (0.5 * y[0] + np.sum(y[1:-1]) + 0.5 * y[-1])
+
+def integrate_simpson(f, a, b, n):
+    if n % 2 == 0: n += 1
+    x = np.linspace(a, b, n)
+    h = (b - a) / (n - 1)
+    y = f(x)
+    return h / 3 * (y[0] + y[-1] + 4 * np.sum(y[1:-1:2]) + 2 * np.sum(y[2:-2:2]))
+
+for n in [2001, 4001]:
+    trap = integrate_trapezoid(std_normal_pdf, -10, 2, n)
+    simp = integrate_simpson(std_normal_pdf, -10, 2, n)
+    print(f"For n={n} Trapezoid: {trap:.10f}, Error: {abs(true_value - trap):.2e}")
+    print(f"For n={n} Simpson : {simp:.10f}, Error: {abs(true_value - simp):.2e}")

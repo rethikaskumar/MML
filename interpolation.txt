@@ -1,0 +1,258 @@
+---------------------------- Divided Difference --------------------------------
+
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import ttest_ind
+
+force = np.array([10, 20, 30, 40, 50, 60, 70, 80, 90])
+stretch = np.array([19, 57, 94, 134, 173, 216, 256, 297, 343])
+
+
+def divided_diff(x, y):
+    """Calculate divided differences."""
+    n = len(y)
+    coef = np.zeros([n, n])
+    coef[:,0] = y
+
+    for j in range(1, n):
+        for i in range(n - j):
+            coef[i][j] = (coef[i+1][j-1] - coef[i][j-1]) / (x[i+j] - x[i])
+
+    return coef[0, :]
+
+def newton_poly(coef, x_data, x):
+    """Evaluate the Newton polynomial at x."""
+    n = len(x_data) - 1
+    p = coef[n]
+    for k in range(1, n + 1):
+        p = coef[n - k] + (x - x_data[n - k]) * p
+    return p
+
+
+coef = divided_diff(force, stretch)
+
+
+force_poly = np.linspace(min(force), max(force), 100)
+stretch_poly = newton_poly(coef, force, force_poly)
+
+
+plt.figure(figsize=(10, 6))
+plt.plot(force, stretch, 'o', label='Original Data')
+plt.plot(force_poly, stretch_poly, '-', label='Newton Interpolating Polynomial')
+plt.xlabel('Force')
+plt.ylabel('Stretch')
+plt.title('Newton Forward Interpolation')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+force_values_to_predict = [15, 17, 85]
+predicted_stretches = [newton_poly(coef, force, f) for f in force_values_to_predict]
+
+print("\nPredicted stretch values:")
+for i, f in enumerate(force_values_to_predict):
+    print(f"Force = {f}: Stretch = {predicted_stretches[i]:.2f}")
+
+# Calculate interpolated values at the original force points
+interpolated_stretch_at_original_force = [round(newton_poly(coef, force, f), 3) for f in force]
+print(interpolated_stretch_at_original_force[-1])
+
+# Calculate the error at the original force points
+error_at_original_force = stretch - interpolated_stretch_at_original_force
+
+plt.figure(figsize=(10, 6))
+plt.plot(force, error_at_original_force, 'ro-', label='Error')
+plt.xlabel('Force')
+plt.ylabel('Error (Actual Stretch - Interpolated Stretch)')
+plt.title('Error at Original Data Points')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+stretch_original = stretch
+stretch_interpolated_at_original_force = np.array([newton_poly(coef, force, f) for f in force])
+
+t_statistic, p_value = ttest_ind(stretch_original, stretch_interpolated_at_original_force)
+
+print("\n(c) T-test Analysis")
+print(f"T-statistic: {t_statistic}")
+print(f"P-value: {p_value}")
+
+
+----------------------------------------- Forward ---------------------------------------------------
+
+def newton_forward_interpolation(x_values, y_values, x_to_interpolate):
+    n = len(x_values)
+    # Create a table for forward differences
+    diff_table = [[0 for _ in range(n)] for __ in range(n)]
+
+    # First column is y-values
+    for i in range(n):
+        diff_table[i][0] = y_values[i]
+
+    # Construct the difference table
+    for j in range(1, n):
+        for i in range(n - j):
+            diff_table[i][j] = diff_table[i + 1][j - 1] - diff_table[i][j - 1]
+
+    # Print forward difference table (optional)
+    print("Forward Difference Table:")
+    for i in range(n):
+        print(diff_table[i][:n - i])
+
+    # Step size (assumes equally spaced x)
+    h = x_values[1] - x_values[0]
+
+    # u calculation
+    u = (x_to_interpolate - x_values[0]) / h
+
+    # Interpolated value using Newton Forward formula
+    result = diff_table[0][0]
+    u_term = 1
+    for j in range(1, n):
+        u_term *= (u - (j - 1)) / j
+        result += u_term * diff_table[0][j]
+
+    return result
+
+
+# Example usage
+x = [0, 1, 2, 3, 4]
+y = [1, 1.6487, 2.7183, 4.4817, 7.3891]  # approx exp(x)
+x_interp = 2.5
+
+print(f"Interpolated value at x={x_interp}:",
+      newton_forward_interpolation(x, y, x_interp))
+
+
+-------------------------------------------- Backward -----------------------------------------------
+
+def newton_backward_interpolation(x_values, y_values, x_to_interpolate):
+    n = len(x_values)
+    # Create a table for backward differences
+    diff_table = [[0 for _ in range(n)] for __ in range(n)]
+
+    # First column is y-values
+    for i in range(n):
+        diff_table[i][0] = y_values[i]
+
+    # Construct the difference table
+    for j in range(1, n):
+        for i in range(j, n):
+            diff_table[i][j] = diff_table[i][j - 1] - diff_table[i - 1][j - 1]
+
+    # Print backward difference table (optional)
+    print("Backward Difference Table:")
+    for i in range(n):
+        print(diff_table[i][:i+1])
+
+    # Step size (assumes equally spaced x)
+    h = x_values[1] - x_values[0]
+
+    # u calculation
+    u = (x_to_interpolate - x_values[-1]) / h
+
+    # Interpolated value using Newton Backward formula
+    result = diff_table[n - 1][0]
+    u_term = 1
+    for j in range(1, n):
+        u_term *= (u + (j - 1)) / j
+        result += u_term * diff_table[n - 1][j]
+
+    return result
+
+
+# Example usage
+x = [0, 1, 2, 3, 4]
+y = [1, 1.6487, 2.7183, 4.4817, 7.3891]  # approx exp(x)
+x_interp = 3.5
+
+print(f"Interpolated value at x={x_interp}:",
+      newton_backward_interpolation(x, y, x_interp))
+
+
+----------------------------------------------- Lagrange --------------------------------------------
+
+def lagrange_interpolation(x_values, y_values, x_to_interpolate):
+    n = len(x_values)
+    result = 0.0
+
+    for i in range(n):
+        # Compute L_i(x)
+        term = y_values[i]
+        for j in range(n):
+            if j != i:
+                term *= (x_to_interpolate - x_values[j]) / (x_values[i] - x_values[j])
+        result += term
+
+    return result
+
+
+# Example usage
+x = [0, 1, 2, 3]
+y = [1, 2, 0, 7]   # Arbitrary values
+x_interp = 2.5
+
+print(f"Interpolated value at x={x_interp}:",
+      lagrange_interpolation(x, y, x_interp))
+
+----------------------------------------------------Spline-----------------------------------------------
+
+import random
+import sympy as sp
+import numpy as np
+import matplotlib.pyplot as plt
+
+n = 4
+x = [3,4.5,7,9]
+f = [2.5,1,2.5,0.5]
+
+def spline_equation_row(xi_minus1, xi, xi_plus1, f_xi_minus1, f_xi, f_xi_plus1):
+    a = xi - xi_minus1
+    b = 2 * (xi_plus1 - xi_minus1)
+    c = xi_plus1 - xi
+    rhs = (6 / (c)) * (f_xi_plus1 - f_xi) - (6 / (a)) * (f_xi - f_xi_minus1)
+    return a, b, c, rhs
+
+variables = sp.symbols(f'f\'\'1:{n-1}')
+equations = []
+
+for i in range(1, n - 1):
+    a, b, c, rhs = spline_equation_row(x[i - 1], x[i], x[i + 1], f[i - 1], f[i], f[i + 1])
+    row = 0
+    if i > 1:
+        row += a * variables[i - 2]
+    row += b * variables[i - 1]
+    if i < n - 2:
+        row += c * variables[i]
+    equations.append(sp.Eq(row, rhs))
+
+sol = sp.solve(equations, variables)
+fpp = [0] + [sol[v] for v in variables] + [0]
+
+def cubic_spline_interpolation(x_val, xi, xi1, fxi, fxi1, fppi, fppi1):
+    h = xi1 - xi
+    term1 = fppi * ((xi1 - x_val) ** 3) / (6 * h)
+    term2 = fppi1 * ((x_val - xi) ** 3) / (6 * h)
+    term3 = (fxi / h - fppi * h / 6) * (xi1 - x_val)
+    term4 = (fxi1 / h - fppi1 * h / 6) * (x_val - xi)
+    #print(f"{term1}+{term2}+{term3}+{term4}")
+    return term1 + term2 + term3 + term4
+
+X_vals = []
+
+Y_vals = []
+
+for i in range(n - 1):
+    xs = np.linspace(x[i],x[i+1],100)
+    ys = [cubic_spline_interpolation(xv, x[i], x[i + 1], f[i], f[i + 1], fpp[i], fpp[i + 1]) for xv in xs]
+    X_vals.extend(xs)
+    Y_vals.extend(ys)
+
+plt.figure(figsize=(12, 6))
+plt.plot(X_vals, Y_vals, label="Cubic Spline", color="blue")
+plt.plot(x, f, 'ro', label="Data Points")
+plt.title("Cubic Spline Interpolation")
+plt.legend()
+plt.grid(True)
+plt.show()
